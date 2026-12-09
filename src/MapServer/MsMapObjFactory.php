@@ -75,7 +75,9 @@ class MsMapObjFactory
             throw new \Exception('Invalid MAP name');
         }
 
-        $oMap = ms_newMapObjFromString(file_get_contents($mapFile));
+        // Resolve relative templates and other resources beside the mapfile,
+        // rather than relative to the OWS endpoint's working directory.
+        $oMap = ms_newMapObjFromString(file_get_contents($mapFile), dirname($mapFile));
         print_debug('opened mapfile "' . realpath($mapFile) . '": ' . get_class($oMap), null, 'system');
         
         // update metadata

@@ -1,0 +1,66 @@
+# Isolated local GetFeatureInfo check. Uses published runtimes, no image build.
+# docker compose -p author-html-check -f compose.html-check.yaml up -d
+services:
+  db:
+    image: postgis/postgis:17-3.5-alpine
+    environment:
+      POSTGRES_PASSWORD: local-html-check
+      DB_DBNAME: gisclient
+      DB_USER: gisclient
+      DB_PASSWORD: gisclient
+      MAP_USER: mapserver
+      MAP_PASSWORD: mapserver
+    volumes:
+      - ./docker/postgresql/initdb:/docker-entrypoint-initdb.d:ro
+      - ./sample-data:/sample-data:ro
+      - database:/var/lib/postgresql/data
+    logging:
+      options:
+        max-size: 10m
+        max-file: "2"
+
+  author-be:
+    image: ghcr.io/gisclient/gisclient-3-backend:3.6.13-84
+    user: "0"
+    working_dir: /app/author
+    env_file: .env.dist
+    environment:
+      AUTHOR_PUBLIC_URL: http://127.0.0.1:8088
+      AUTHOR_INTERNAL_URL: http://author-fe:8080/
+      SENTRY_DSN: ""
+    volumes:
+      - .:/app/author
+      - dependencies:/app/author/vendor
+      - runtime:/app/author/var
+      - mapfiles:/app/author/map
+      - fonts:/app/author/fonts
+      - ./sample-data:/sample-data:ro
+    depends_on:
+      - db
+    logging:
+      options:
+        max-size: 10m
+        max-file: "2"
+
+  author-fe:
+    image: ghcr.io/gisclient/gisclient-3-frontend:3.6.13-84
+    env_file: .env.dist
+    # Local HTTP only: the production image otherwise expects a TLS certificate.
+    entrypoint: ["/bin/sh", "-c", "rm -f /etc/httpd/conf.d/ssl.conf && exec docker-entrypoint.sh"]
+    ports:
+      - 127.0.0.1:8088:8080
+    volumes:
+      - ./public:/app/author/public:ro
+    depends_on:
+      - author-be
+    logging:
+      options:
+        max-size: 10m
+        max-file: "2"
+
+volumes:
+  database:
+  dependencies:
+  runtime:
+  mapfiles:
+  fonts:

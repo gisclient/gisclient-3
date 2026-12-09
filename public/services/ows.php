@@ -374,6 +374,11 @@ header('Access-Control-Allow-Origin: *');
 /* Execute request */
 $oMap->owsdispatch($objRequest);
 $contenttype = ms_iostripstdoutbuffercontenttype();
+// Template rendering can emit an HTML header before failing and writing an
+// XML exception with its own header. Keep the final type and remove both.
+while ($nestedContentType = ms_iostripstdoutbuffercontenttype()) {
+    $contenttype = $nestedContentType;
+}
 print_debug(sprintf('owsdispatch done contenttype=%s', $contenttype), null, 'ows');
 if (defined('DEBUG') && DEBUG == 1 && function_exists('Sentry\captureMessage')) {
     \Sentry\withScope(function (\Sentry\State\Scope $scope) use ($project, $layersParameter, $contenttype, $layersToInclude, $layersToRemove): void {
@@ -440,7 +445,7 @@ if (substr($contenttype, 0, 6) == 'image/') {
     
     ms_iogetStdoutBufferBytes();
 } else {
-    header("Content-Type: application/xml");
+    header('Content-Type: ' . ($contenttype ?: 'application/xml'));
     
     ms_iogetStdoutBufferBytes();
 }
