@@ -68,7 +68,9 @@ RUN case "${TARGETARCH}" in \
 	esac \
 	&& bash -c "mkdir -p rpmbuild/{BUILD,RPMS,SOURCES,SPECS,SRPMS}" && \
 	cp "$(pwd)/redhat/mapserver-7.6.5_r3gis_role.patch" "$(pwd)/rpmbuild/SOURCES/." && \
-	spectool -g -C "$(pwd)/rpmbuild/SOURCES" "$(pwd)/redhat/mapserver-7.6.5_postgres16.spec" && \
+	curl --fail --location --silent --show-error --retry 4 --retry-delay 3 --connect-timeout 20 --max-time 180 \
+		'https://download.osgeo.org/mapserver/mapserver-7.6.5.tar.gz' \
+		-o "$(pwd)/rpmbuild/SOURCES/mapserver-7.6.5.tar.gz" && \
 	rpmbuild -D "_topdir $(pwd)/rpmbuild" --noclean --target "${rpm_arch}" -ba "$(pwd)/redhat/mapserver-7.6.5_postgres16.spec" \
 	&& mkdir -p /tmp/rpms \
 	&& cp "$(pwd)/rpmbuild/RPMS/${rpm_arch}/mapserver-7.6.5-4.el8.${rpm_arch}.rpm" /tmp/rpms/mapserver.rpm \

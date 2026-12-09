@@ -9,7 +9,7 @@ Group:          Development/Tools
 License:        BSD
 URL:            http://www.mapserver.org
 
-Source0:        http://download.osgeo.org/mapserver/mapserver-%{version}.tar.gz
+Source0:        https://download.osgeo.org/mapserver/mapserver-%{version}.tar.gz
 Patch0:         mapserver-%{version}_r3gis_role.patch
 BuildRoot:      %{_tmppath}/%{name}-%{version}-%{release}-root-%(%{__id_u} -n)
 
