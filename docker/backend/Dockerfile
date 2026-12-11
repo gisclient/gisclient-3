@@ -134,10 +134,11 @@ RUN dnf --nodocs update -y \
 	&& dnf --nodocs install -y binutils curl gzip procps telnet unzip vim \
 	&& dnf clean all
 
-# Stable: composer dependencies (only reruns if composer.json/lock changes)
+# Stable: composer dependencies and their download retry policy
 COPY --chown=root:root composer.json composer.lock /app/author/
-RUN cd /app/author \
-	&& composer install --no-ansi --no-interaction --no-plugins --no-progress --no-autoloader \
+RUN --mount=type=bind,source=scripts/composer-install.sh,target=/tmp/composer-install.sh,readonly \
+	cd /app/author \
+	&& sh /tmp/composer-install.sh --no-ansi --no-interaction --no-plugins --no-progress --no-autoloader \
 	&& rm -rf /root/.cache/composer
 
 # Frequently-changing: source code (does NOT bust the layers above)
@@ -169,8 +170,9 @@ COPY docker/backend/20-app.prod.ini /etc/php.d/20-app.ini
 COPY --from=source --chown=root:root /app /app
 COPY --chown=root:root version.txt /app/author/version.txt
 
-RUN cd /app/author \
-	&& composer install --no-ansi --no-dev --no-interaction --no-plugins --no-progress --optimize-autoloader \
+RUN --mount=type=bind,source=scripts/composer-install.sh,target=/tmp/composer-install.sh,readonly \
+	cd /app/author \
+	&& sh /tmp/composer-install.sh --no-ansi --no-dev --no-interaction --no-plugins --no-progress --optimize-autoloader \
 	&& rm -rf /root/.cache/composer
 
 USER 48
