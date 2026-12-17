@@ -4,6 +4,9 @@ define('SKIP_INCLUDE', true);
 require_once __DIR__ . '/../../bootstrap.php';
 require_once ROOT_PATH . 'lib/i18n.php';
 
+// MapScript workers can retain errors from a previous request.
+ms_ResetErrorList();
+
 use GisClient\Author\Security\Guard\BasicAuthAuthenticator;
 use GisClient\Author\Utils\DebugLevel;
 use GisClient\Author\Utils\OwsHandler;
@@ -373,11 +376,32 @@ ms_ioinstallstdouttobuffer();
 header('Access-Control-Allow-Origin: *');
 /* Execute request */
 $oMap->owsdispatch($objRequest);
+$emptyHtmlResponse = false;
+if ($requestService === 'wms' && $requestRequest === 'getfeatureinfo'
+    && strtolower($objRequest->getValueByName('info_format')) === 'text/html') {
+    // MapServer 7.6 can emit only this header when no feature matches and
+    // HEADER/FOOTER are defined on layers rather than on WEB. Its header
+    // stripping API leaves this short response untouched.
+    $emptyHtmlResponse = preg_match('/\AContent-Type:\s*text\/html\s*\r?\n\r?\n\z/i', ms_iogetstdoutbufferstring()) === 1;
+    if ($emptyHtmlResponse) {
+        $error = ms_GetErrorObj();
+        while ($error) {
+            if ($error->code !== MS_NOERR && $error->code !== MS_NOTFOUND) {
+                $emptyHtmlResponse = false;
+                break;
+            }
+            $error = $error->next();
+        }
+    }
+}
 $contenttype = ms_iostripstdoutbuffercontenttype();
 // Template rendering can emit an HTML header before failing and writing an
 // XML exception with its own header. Keep the final type and remove both.
 while ($nestedContentType = ms_iostripstdoutbuffercontenttype()) {
     $contenttype = $nestedContentType;
+}
+if ($emptyHtmlResponse) {
+    $contenttype = 'text/html; charset=UTF-8';
 }
 print_debug(sprintf('owsdispatch done contenttype=%s', $contenttype), null, 'ows');
 if (defined('DEBUG') && DEBUG == 1 && function_exists('Sentry\captureMessage')) {
@@ -447,7 +471,11 @@ if (substr($contenttype, 0, 6) == 'image/') {
 } else {
     header('Content-Type: ' . ($contenttype ?: 'application/xml'));
     
-    ms_iogetStdoutBufferBytes();
+    if ($emptyHtmlResponse) {
+        echo '<!doctype html><html lang="en"><head><meta charset="UTF-8"><title>GetFeatureInfo</title></head><body><p>No matching features found.</p></body></html>';
+    } else {
+        ms_iogetStdoutBufferBytes();
+    }
 }
 
 ms_ioresethandlers();

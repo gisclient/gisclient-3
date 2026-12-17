@@ -80,6 +80,25 @@ MAPFILE;
         $this->assertStringNotContainsString('FEATURE_HTML_OK', $body);
     }
 
+    public function testReturnsValidHtmlWithoutMatchesWithLayerHeadersOnly(): void
+    {
+        $mapFile = $this->directory . '.map';
+        $map = file_get_contents($mapFile);
+        $headers = 'HEADER "' . $this->mapName . '/header.html" FOOTER "' . $this->mapName . '/footer.html"';
+        $map = str_replace('WEB ' . $headers, 'WEB', $map);
+        $map = str_replace('LAYER NAME "point"', 'LAYER ' . $headers . ' NAME "point"', $map);
+        file_put_contents($mapFile, $map);
+
+        [$responseHeaders, $body] = $this->request([
+            'X' => 0,
+            'Y' => 0,
+        ]);
+        $this->assertMatchesRegularExpression('/Content-Type:\\s*text\\/html/i', $responseHeaders);
+        $this->assertStringContainsString('<!doctype html>', $body);
+        $this->assertStringContainsString('No matching features found.', $body);
+        $this->assertStringNotContainsString('Content-Type:', $body);
+    }
+
     public function testDoesNotLeakNestedHeadersWhenATemplateIsMissing(): void
     {
         unlink($this->directory . '/header.html');
