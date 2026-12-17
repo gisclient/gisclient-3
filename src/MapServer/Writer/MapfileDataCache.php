@@ -180,7 +180,7 @@ class MapfileDataCache
             . " INNER JOIN " . DB_SCHEMA . ".layer USING(layer_id) "
             . " INNER JOIN " . DB_SCHEMA . ".layergroup USING (layergroup_id) "
             . " INNER JOIN " . DB_SCHEMA . ".theme USING (theme_id) "
-            . " WHERE resultype_id <> 4 AND queryable = 1 AND project_name = :project_name "
+            . " WHERE resultype_id NOT IN (4, 5) AND queryable = 1 AND project_name = :project_name "
             . " ORDER BY layergroup_name, layer_name";
         $stmt = $this->db->prepare($sql);
         $stmt->execute([
@@ -197,7 +197,7 @@ class MapfileDataCache
             $sql = "SELECT layer_id, field_id, field_name, field_header "
                 . " FROM " . DB_SCHEMA . ".field "
                 . " INNER JOIN " . DB_SCHEMA . ".layer USING(layer_id) "
-                . " WHERE resultype_id <> 4 AND layer_id in ({$in['inQuery']}) "
+                . " WHERE resultype_id NOT IN (4, 5) AND layer_id in ({$in['inQuery']}) "
                 . " ORDER BY layer_id, field_order, field_id";
             $stmt = $this->db->prepare($sql);
             $stmt->execute($in['parameters']);

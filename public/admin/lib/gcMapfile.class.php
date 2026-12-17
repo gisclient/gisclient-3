@@ -1319,7 +1319,7 @@ EOF;
         if (!empty($this->projectName)) {
             $sqlLayers .= " INNER JOIN " . DB_SCHEMA . ".theme USING (theme_id) ";
         }
-        $sqlLayers .= " WHERE resultype_id <> 4 AND queryable = 1";
+        $sqlLayers .= " WHERE resultype_id NOT IN (4, 5) AND queryable = 1";
         if (!empty($this->projectName)) {
             $sqlLayers .= " AND project_name = :project_name";
             $sqlParamsLayers[':project_name'] = $this->projectName;
@@ -1330,7 +1330,7 @@ EOF;
         $sqlField = "SELECT field_id, field_name, field_header "
             . " FROM " . DB_SCHEMA . ".field "
             . " INNER JOIN " . DB_SCHEMA . ".layer USING(layer_id) "
-            . " WHERE resultype_id <> 4 AND layer_id = ? "
+            . " WHERE resultype_id NOT IN (4, 5) AND layer_id = ? "
             . " ORDER BY field_order, field_id";
         $stmtField = $this->db->prepare($sqlField);
         
