@@ -415,6 +415,7 @@ class gcReport {
         $params = array();
         $whereClause = null;
         $limitClause = null;
+        $orderClause = $aTemplate['order_by'];
 
         if(!empty($this->request['query'])) {
             $whereClause = $this->request['query'];
