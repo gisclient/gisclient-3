@@ -59,10 +59,10 @@ class OwsHandler
         $oLayer->setFilter($layerFilter);
     }
 
-    public static function checkLayer($project, $service, $layerName)
+    public static function checkLayer($project, $service, $layerName, ?array $requestAuthorizations = null)
     {
         $check = false;
-        if (null !== ($layerAuthorizations = \GCService::instance()->get('GISCLIENT_USER_LAYER'))) {
+        if (null !== ($layerAuthorizations = $requestAuthorizations ?? \GCService::instance()->get('GISCLIENT_USER_LAYER'))) {
             if (!empty($layerAuthorizations[$project][$layerName])) {
                 $layerAuth = $layerAuthorizations[$project][$layerName];
                 

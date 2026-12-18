@@ -13,8 +13,9 @@ class BasicAuthAuthenticator implements GuardAuthenticatorInterface
 {
     public function getToken(Request $request)
     {
-        $username = $request->server->get('PHP_AUTH_USER');
-        $password = $request->server->get('PHP_AUTH_PW');
+        // Symfony also decodes Authorization when FastCGI did not populate PHP_AUTH_*.
+        $username = $request->getUser();
+        $password = $request->getPassword();
         if (!empty($username) && !empty($password)) {
             $token = new UsernamePasswordToken($username, md5($password));
             

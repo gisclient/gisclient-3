@@ -94,7 +94,7 @@ if ($objRequest->getvaluebyname('layer')) {
     foreach ($layers as $oLayer) {
         $private = $oLayer->getMetaData('gc_private_layer');
         if (!empty($private)) {
-            if (!OwsHandler::checkLayer($objRequest->getvaluebyname('project'), $objRequest->getvaluebyname('service'), $oLayer->name)) {
+            if (!OwsHandler::checkLayer($objRequest->getvaluebyname('project'), $objRequest->getvaluebyname('service'), $oLayer->name, $requestAuthorizations ?? null)) {
                 continue;
             }
         }

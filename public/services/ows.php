@@ -8,7 +8,10 @@ require_once ROOT_PATH . 'lib/i18n.php';
 ms_ResetErrorList();
 
 use GisClient\Author\Security\Guard\BasicAuthAuthenticator;
+use GisClient\Author\Security\LayerAuthorizationChecker;
+use GisClient\Author\Security\OwsBasicAuthentication;
 use GisClient\Author\Utils\DebugLevel;
+use GisClient\Author\Utils\FeatureInfoGml;
 use GisClient\Author\Utils\OwsHandler;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -123,6 +126,20 @@ $requestRequest = strtolower($objRequest->getValueByName('request'));
 
 $isGetLegendGraphicRequest = $requestRequest == 'getlegendgraphic';
 
+$httpRequest = Request::createFromGlobals();
+$usesBasicAuthentication = OwsBasicAuthentication::isRequested($httpRequest);
+$requestAuthorizations = null;
+if ($usesBasicAuthentication) {
+    try {
+        $basicAuthHandler = OwsBasicAuthentication::authenticate($httpRequest, \GCApp::getUserProvider());
+    } catch (\Exception $exception) {
+        header('WWW-Authenticate: Basic realm="Gisclient"');
+        header('HTTP/1.0 401 Unauthorized');
+        echo '<h1>Authorization required</h1>';
+        exit(0);
+    }
+}
+
 $mapObjFactory = \GCApp::getMsMapObjFactory();
 $oMap = $mapObjFactory->from($objRequest);
 
@@ -156,7 +173,15 @@ $applyDebugLevel = function ($map) use ($msDebugLevel): void {
 
 $applyDebugLevel($oMap);
 
-if ((!$gcService->has('GISCLIENT_USER_LAYER') && !empty($layersParameter) && empty($_REQUEST['GISCLIENT_MAP'])) ||
+if ($usesBasicAuthentication) {
+    // Never use or overwrite layer permissions cached for a browser login.
+    $checker = new LayerAuthorizationChecker(\GCApp::getDB(), $basicAuthHandler->getToken()->getUser());
+    $authorizationResult = $checker->getLayers([
+        'mapset_name' => $oMap->getMetaData('ows_title'),
+    ], false);
+    $requestAuthorizations = $authorizationResult['layer_authorizations'] ?? [];
+} elseif (((!$gcService->has('GISCLIENT_USER_LAYER') || !\GCApp::getAuthenticationHandler()->isAuthenticated())
+    && !empty($layersParameter) && empty($_REQUEST['GISCLIENT_MAP'])) ||
     $isGetLegendGraphicRequest) {
     $hasPrivateLayers = false;
     $layersArray = [];
@@ -315,7 +340,7 @@ if (!empty($layersParameter)) {
         // layer privato
         $privateLayer = $layer->getMetaData('gc_private_layer');
         if (!empty($privateLayer)) {
-            if (!OwsHandler::checkLayer($objRequest->getvaluebyname('project'), $objRequest->getvaluebyname('service'), $layer->name)) {
+            if (!OwsHandler::checkLayer($objRequest->getvaluebyname('project'), $objRequest->getvaluebyname('service'), $layer->name, $requestAuthorizations)) {
                 array_push($layersToRemove, $layer->name); // al quale l'utente non ha accesso
                 continue;
             }
@@ -473,6 +498,9 @@ if (substr($contenttype, 0, 6) == 'image/') {
     
     if ($emptyHtmlResponse) {
         echo '<!doctype html><html lang="en"><head><meta charset="UTF-8"><title>GetFeatureInfo</title></head><body><p>No matching features found.</p></body></html>';
+    } elseif ($requestService === 'wms' && $requestRequest === 'getfeatureinfo'
+        && strtolower($objRequest->getValueByName('info_format')) === 'application/vnd.ogc.gml') {
+        echo FeatureInfoGml::toFeatureCollection(ms_iogetstdoutbufferstring());
     } else {
         ms_iogetStdoutBufferBytes();
     }

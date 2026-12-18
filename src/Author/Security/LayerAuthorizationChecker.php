@@ -32,9 +32,10 @@ class LayerAuthorizationChecker
     /**
      * Get map and authorized layers
      *
-     * @return boolean
+     * @param bool $storeInSession false returns layer_authorizations for this request only
+     * @return array|false
      */
-    public function getLayers(array $filter)
+    public function getLayers(array $filter, bool $storeInSession = true)
     {
         $result = [
             'authorized_layers' => [],
@@ -173,7 +174,11 @@ class LayerAuthorizationChecker
         //echo "<br><br>\n";
         //print_r($layerAuthorizations);
         //echo "<br><br>\n";
-        \GCService::instance()->set('GISCLIENT_USER_LAYER', $layerAuthorizations);
+        if ($storeInSession) {
+            \GCService::instance()->set('GISCLIENT_USER_LAYER', $layerAuthorizations);
+        } else {
+            $result['layer_authorizations'] = $layerAuthorizations;
+        }
         
         return $result;
     }
